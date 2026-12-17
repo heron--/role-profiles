@@ -1,10 +1,11 @@
 // The four categories act as drop targets. `id` is used as a stable key
-// for state + drop-zone identity; `title` is the display label.
+// for state + drop-zone identity; `title` is the display label; `shortTitle`
+// labels the compact bucket buttons in the mobile tap-to-add tray.
 export const CATEGORIES = [
-  { id: 'who-i-am', title: 'This is Who I Am' },
-  { id: 'who-i-am-not', title: 'This is Who I Am Not' },
-  { id: 'not-sure', title: 'I Am Not Sure If This is Who I Am' },
-  { id: 'who-i-want-to-be', title: 'This Is Who I Want to Be' },
+  { id: 'who-i-am', title: 'This is Who I Am', shortTitle: 'Who I Am' },
+  { id: 'who-i-am-not', title: 'This is Who I Am Not', shortTitle: 'Who I Am Not' },
+  { id: 'not-sure', title: 'I Am Not Sure If This is Who I Am', shortTitle: 'Not Sure' },
+  { id: 'who-i-want-to-be', title: 'This Is Who I Want to Be', shortTitle: 'Want to Be' },
 ]
 
 export const ROLES = [

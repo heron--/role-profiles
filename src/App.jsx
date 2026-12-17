@@ -49,6 +49,30 @@ function loadNotes() {
 const emptyState = () =>
   CATEGORIES.reduce((acc, c) => ({ ...acc, [c.id]: [] }), {})
 
+// Phones, tablets, and narrow windows use tap-to-add instead of drag and drop.
+const TAP_MODE_QUERY = '(max-width: 900px), (pointer: coarse)'
+
+function useMediaQuery(query) {
+  const getMatch = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : false
+  const [matches, setMatches] = useState(getMatch)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined
+    const mql = window.matchMedia(query)
+    const onChange = () => setMatches(mql.matches)
+    onChange()
+    mql.addEventListener?.('change', onChange)
+    return () => mql.removeEventListener?.('change', onChange)
+  }, [query])
+  return matches
+}
+
+function placedTitle(placedCount) {
+  return `Placed in ${placedCount} categor${placedCount === 1 ? 'y' : 'ies'}`
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -82,11 +106,78 @@ function BankRole({ role, placedCount }) {
       }`}
       {...listeners}
       {...attributes}
-      title={placedCount > 0 ? `Placed in ${placedCount} categor${placedCount === 1 ? 'y' : 'ies'}` : 'Drag into a category'}
+      title={placedCount > 0 ? placedTitle(placedCount) : 'Drag into a category'}
     >
       <span className="chip__label">{role}</span>
       {placedCount > 0 && <span className="chip__badge">{placedCount}</span>}
     </button>
+  )
+}
+
+// A role chip in the role bank on touch/narrow screens — tap to select.
+function TapBankRole({ role, placedCount, selected, onToggle }) {
+  return (
+    <button
+      type="button"
+      className={`chip chip--bank chip--tap${selected ? ' chip--selected' : ''}${
+        placedCount > 0 ? ' chip--placed' : ''
+      }`}
+      aria-pressed={selected}
+      title={placedCount > 0 ? placedTitle(placedCount) : undefined}
+      onClick={() => onToggle(role)}
+    >
+      {selected && <Check className="chip__check" size={14} aria-hidden="true" />}
+      <span className="chip__label">{role}</span>
+      {placedCount > 0 && <span className="chip__badge">{placedCount}</span>}
+    </button>
+  )
+}
+
+// Fixed bottom tray for tap mode: the four buckets are always within reach,
+// so choosing a destination never means scrolling away from the role bank.
+function TapTray({ selected, state, onAdd, onClear, toast, onUndo }) {
+  if (selected.length === 0 && !toast) return null
+  return (
+    <div className="tray" role="region" aria-label="Add selected roles">
+      {selected.length > 0 ? (
+        <>
+          <div className="tray__header">
+            <p className="tray__summary">
+              <strong>{selected.length}</strong> selected · add to:
+            </p>
+            <button type="button" className="tray__clear" onClick={onClear}>
+              Clear
+            </button>
+          </div>
+          <div className="tray__buckets">
+            {CATEGORIES.map((category) => {
+              const roles = state[category.id]
+              const newCount = selected.filter((r) => !roles.includes(r)).length
+              return (
+                <button
+                  type="button"
+                  key={category.id}
+                  className="tray__bucket"
+                  aria-label={`Add ${selected.length} selected to ${category.title}`}
+                  disabled={newCount === 0}
+                  onClick={() => onAdd(category.id)}
+                >
+                  <span className="tray__bucket-title">{category.shortTitle}</span>
+                  <span className="tray__bucket-count">{roles.length}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      ) : (
+        <div className="tray__toast" role="status">
+          <p className="tray__toast-text">{toast.message}</p>
+          <button type="button" className="tray__undo" onClick={onUndo}>
+            Undo
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -106,7 +197,7 @@ function PlacedRole({ role, categoryId, onRemove }) {
   )
 }
 
-function CategoryColumn({ category, roles, onRemove, isOver, setNodeRef }) {
+function CategoryColumn({ category, roles, onRemove, isOver, setNodeRef, tapMode }) {
   return (
     <section
       ref={setNodeRef}
@@ -119,7 +210,9 @@ function CategoryColumn({ category, roles, onRemove, isOver, setNodeRef }) {
       </header>
       <div className="column__body">
         {roles.length === 0 ? (
-          <p className="column__empty">Drag roles here</p>
+          <p className="column__empty">
+            {tapMode ? 'Select roles, then tap this category below' : 'Drag roles here'}
+          </p>
         ) : (
           <div className="chip-wrap">
             {roles.map((role) => (
@@ -150,6 +243,24 @@ export default function App() {
   const [copied, setCopied] = useState(false)
   const [editorVersion, setEditorVersion] = useState(0)
   const importVersion = useRef(0)
+  const tapMode = useMediaQuery(TAP_MODE_QUERY)
+  const [selected, setSelected] = useState([])
+  const [toast, setToast] = useState(null)
+
+  // Hide the "Added…" confirmation after a few seconds.
+  useEffect(() => {
+    if (!toast) return undefined
+    const id = setTimeout(() => setToast(null), 4000)
+    return () => clearTimeout(id)
+  }, [toast])
+
+  // Leaving tap mode (e.g. rotating a tablet) drops any half-made selection.
+  useEffect(() => {
+    if (!tapMode) {
+      setSelected([])
+      setToast(null)
+    }
+  }, [tapMode])
 
   useEffect(() => {
     if (Object.values(state).some((roles) => roles.length > 0)) {
@@ -210,6 +321,34 @@ export default function App() {
     })
   }
 
+  function toggleSelected(role) {
+    setToast(null)
+    setSelected((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
+    )
+  }
+
+  function handleTapAdd(categoryId) {
+    const category = CATEGORIES.find((c) => c.id === categoryId)
+    const toAdd = selected.filter((r) => !state[categoryId].includes(r))
+    if (!category || toAdd.length === 0) return
+    const previous = state
+    setState({ ...state, [categoryId]: [...state[categoryId], ...toAdd] })
+    setSelected([])
+    setToast({
+      message: `Added ${toAdd.length} role${toAdd.length === 1 ? '' : 's'} to “${category.title}”`,
+      previous,
+      previousSelected: selected,
+    })
+  }
+
+  function handleUndo() {
+    if (!toast) return
+    setState(toast.previous)
+    setSelected(toast.previousSelected)
+    setToast(null)
+  }
+
   function handleRemove(categoryId, role) {
     setState((prev) => ({
       ...prev,
@@ -222,6 +361,8 @@ export default function App() {
     setState(emptyState())
     setNotes(emptyNotes())
     setActiveRole(null)
+    setSelected([])
+    setToast(null)
     setCopied(false)
     setEditorVersion((version) => version + 1)
   }
@@ -298,6 +439,8 @@ export default function App() {
       }
       setState(result.state)
       setNotes(result.notes)
+      setSelected([])
+      setToast(null)
     })
   }
 
@@ -308,7 +451,9 @@ export default function App() {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveRole(null)}
     >
-      <div className="app">
+      <div className={`app${tapMode ? ' app--tap' : ''}${
+        tapMode && (selected.length > 0 || toast) ? ' app--tray-open' : ''
+      }`}>
         <header className="app__intro">
           <div className="app__intro-inner">
             <div className="app__intro-top">
@@ -422,18 +567,36 @@ export default function App() {
                 Reset all
               </button>
             </div>
-            <p className="bank__hint">
-              Drag roles from this list into the categories. Select × next to a
-              role in a category to remove it.
-            </p>
+            {tapMode ? (
+              <p className="bank__hint">
+                Tap one or more roles to select them, then tap a category at the
+                bottom of the screen to add them. Select × next to a role in a
+                category to remove it.
+              </p>
+            ) : (
+              <p className="bank__hint">
+                Drag roles from this list into the categories. Select × next to a
+                role in a category to remove it.
+              </p>
+            )}
             <div className="chip-wrap bank__chips">
-              {ROLES.map((role) => (
-                <BankRole
-                  key={role}
-                  role={role}
-                  placedCount={placedCounts[role] || 0}
-                />
-              ))}
+              {ROLES.map((role) =>
+                tapMode ? (
+                  <TapBankRole
+                    key={role}
+                    role={role}
+                    placedCount={placedCounts[role] || 0}
+                    selected={selected.includes(role)}
+                    onToggle={toggleSelected}
+                  />
+                ) : (
+                  <BankRole
+                    key={role}
+                    role={role}
+                    placedCount={placedCounts[role] || 0}
+                  />
+                ),
+              )}
             </div>
           </aside>
 
@@ -444,6 +607,7 @@ export default function App() {
                 category={category}
                 roles={state[category.id]}
                 onRemove={handleRemove}
+                tapMode={tapMode}
               />
             ))}
           </div>
@@ -468,6 +632,17 @@ export default function App() {
           </div>
         </section>
       </div>
+
+      {tapMode && (
+        <TapTray
+          selected={selected}
+          state={state}
+          onAdd={handleTapAdd}
+          onClear={() => setSelected([])}
+          toast={toast}
+          onUndo={handleUndo}
+        />
+      )}
 
       {/* Print-only view: 4 columns, one per category, vertical role lists. */}
       <div className="print-view" aria-hidden="true">

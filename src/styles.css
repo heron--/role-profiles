@@ -390,6 +390,212 @@ body {
   background: #fff;
 }
 
+/* ---------- Tap-to-add (touch / narrow screens) ---------- */
+/* Let the bank flow with the page instead of scrolling inside itself, so
+   there is one scroll position to keep track of. */
+.app--tap .bank__chips {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+/* Leave room so the fixed tray never covers the last rows of content. */
+.app--tray-open {
+  padding-bottom: calc(clamp(20px, 4vw, 48px) + 190px + env(safe-area-inset-bottom));
+}
+
+.chip--tap {
+  cursor: pointer;
+  min-height: 40px;
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chip--tap:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.chip--bank.chip--selected,
+.chip--bank.chip--placed.chip--selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(76, 90, 66, 0.25);
+}
+
+.chip--selected .chip__badge {
+  background: #fff;
+  color: var(--accent-ink);
+}
+
+.chip__check {
+  flex: none;
+  margin-left: -3px;
+}
+
+.chip--tap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tray {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 12px clamp(12px, 4vw, 24px) calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -8px 24px rgba(47, 43, 38, 0.1);
+  animation: tray-in 0.18s ease-out;
+}
+
+@keyframes tray-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray {
+    animation: none;
+  }
+}
+
+.tray__header,
+.tray__buckets,
+.tray__toast {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.tray__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.tray__summary {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.tray__summary strong {
+  color: var(--ink);
+}
+
+.tray__clear,
+.tray__undo {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink-soft);
+}
+
+.tray__buckets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 620px) {
+  .tray__buckets {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.tray__bucket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.tray__bucket:active:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+.tray__bucket:disabled {
+  cursor: default;
+  opacity: 0.45;
+  border-color: var(--line-strong);
+  background: #fff;
+}
+
+.tray__bucket:focus-visible,
+.tray__clear:focus-visible,
+.tray__undo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tray__bucket-count {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.tray__toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tray__toast-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+@media print {
+  .tray {
+    display: none;
+  }
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   font: inherit;

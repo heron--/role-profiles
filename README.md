@@ -43,6 +43,12 @@ Then open the printed URL (default http://localhost:5173).
 ## How it works
 
 - **Role bank** — every role starts here. Drag a role into any category.
+- **Tap to add (mobile)** — on phones, tablets, and narrow windows, drag and
+  drop is replaced by tapping. Tap one or more roles to select them, then tap a
+  category in the tray fixed to the bottom of the screen. The tray stays in
+  view, so you never scroll back and forth between the bank and the
+  categories. Each tray button shows its current count, and an **Undo** button
+  appears briefly after each add.
 - **Copy, don't move** — dragging a role into a category *copies* it there; the
   role stays in the bank and can be dropped into several categories at once. A
   small badge on a bank chip shows how many categories currently hold it.
@@ -57,8 +63,8 @@ Then open the printed URL (default http://localhost:5173).
 - **Import and export** — import a saved JSON file, or copy, download, and
   print the completed reflection.
 
-Drag-and-drop is built with [@dnd-kit](https://dndkit.com/) and works with
-mouse, touch, and keyboard.
+On larger screens with a mouse, drag-and-drop is built with
+[@dnd-kit](https://dndkit.com/) and works with mouse and keyboard.
 
 ## Tech
 
