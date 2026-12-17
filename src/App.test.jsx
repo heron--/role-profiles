@@ -212,3 +212,80 @@ describe('reflection toolbar', () => {
     }
   })
 })
+
+describe('tap to add on mobile', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  })
+
+  function bankChip(role) {
+    return [...container.querySelectorAll('.bank .chip')].find(
+      (chip) => chip.querySelector('.chip__label').textContent === role,
+    )
+  }
+
+  function bucket(title) {
+    return container.querySelector(`.tray [aria-label$="selected to ${title}"]`)
+  }
+
+  function placedIn(index) {
+    return [...container.querySelectorAll('.column')[index].querySelectorAll('.chip--placed-in-cat .chip__label')]
+      .map((label) => label.textContent)
+  }
+
+  it('shows no tray until a role is selected', async () => {
+    await renderApp()
+    expect(container.querySelector('.tray')).toBeNull()
+    expect(bankChip('Healer').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('adds several selected roles to the tapped category', async () => {
+    await renderApp()
+    await click(bankChip('Healer'))
+    await click(bankChip('Rebel'))
+    expect(bankChip('Healer').getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('.tray__summary').textContent).toContain('2 selected')
+
+    await click(bucket(CATEGORIES[1].title))
+
+    expect(placedIn(1)).toEqual(['Healer', 'Rebel'])
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))[CATEGORIES[1].id]).toEqual(['Healer', 'Rebel'])
+    expect(bankChip('Healer').getAttribute('aria-pressed')).toBe('false')
+    expect(container.querySelector('.tray__toast').textContent).toContain('Added 2 roles')
+  })
+
+  it('skips roles already in the category and disables a category that has them all', async () => {
+    seedResponses()
+    await renderApp()
+    await click(bankChip('Healer'))
+    expect(bucket(CATEGORIES[0].title).disabled).toBe(true)
+
+    await click(bankChip('Rebel'))
+    await click(bucket(CATEGORIES[0].title))
+
+    expect(placedIn(0)).toEqual(['Healer', 'Rebel'])
+  })
+
+  it('undoes the last add and restores the selection', async () => {
+    await renderApp()
+    await click(bankChip('Healer'))
+    await click(bucket(CATEGORIES[2].title))
+    await click(container.querySelector('.tray__undo'))
+
+    expect(placedIn(2)).toEqual([])
+    expect(bankChip('Healer').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('clears the selection', async () => {
+    await renderApp()
+    await click(bankChip('Healer'))
+    await click(container.querySelector('.tray__clear'))
+    expect(container.querySelector('.tray')).toBeNull()
+    expect(bankChip('Healer').getAttribute('aria-pressed')).toBe('false')
+  })
+})
